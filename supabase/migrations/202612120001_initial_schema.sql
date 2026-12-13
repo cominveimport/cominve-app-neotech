@@ -8,7 +8,7 @@ create table public.organizations (
 create table public.organization_members (
  organization_id uuid not null references public.organizations(id) on delete cascade,
  user_id uuid not null references auth.users(id) on delete cascade,
- role text not null default 'member' check (role in ('owner','admin','manager','staff','viewer')),
+ role text not null default 'staff' check (role in ('owner','admin','manager','staff','viewer')),
  created_at timestamptz not null default now(),
  primary key (organization_id,user_id)
 );
@@ -19,59 +19,63 @@ create table public.products (
  unit text not null default 'unidad',
  min_stock numeric(14,3) not null default 0 check (min_stock>=0),
  active boolean not null default true, created_at timestamptz not null default now(),
- unique (organization_id,sku)
+ unique (organization_id,sku), unique (id,organization_id)
 );
 create table public.warehouses (
  id uuid primary key default gen_random_uuid(),
  organization_id uuid not null references public.organizations(id) on delete cascade,
  code text not null, name text not null, active boolean not null default true,
- created_at timestamptz not null default now(), unique (organization_id,code)
+ created_at timestamptz not null default now(), unique (organization_id,code), unique (id,organization_id)
 );
 create table public.customers (
  id uuid primary key default gen_random_uuid(),
  organization_id uuid not null references public.organizations(id) on delete cascade,
  name text not null, tax_id text, email text, phone text, address text,
- created_at timestamptz not null default now()
+ created_at timestamptz not null default now(), unique (id,organization_id)
 );
 create table public.suppliers (
  id uuid primary key default gen_random_uuid(),
  organization_id uuid not null references public.organizations(id) on delete cascade,
  name text not null, tax_id text, email text, phone text, address text,
- created_at timestamptz not null default now()
+ created_at timestamptz not null default now(), unique (id,organization_id)
 );
 create table public.sales (
  id uuid primary key default gen_random_uuid(),
  organization_id uuid not null references public.organizations(id) on delete cascade,
- customer_id uuid references public.customers(id) on delete set null,
+ customer_id uuid,
  document_number text,
  status text not null default 'draft' check (status in ('draft','pending','approved','posted','cancelled')),
  currency text not null check (currency in ('PEN','USD')),
  subtotal numeric(14,2) not null default 0 check (subtotal>=0),
  tax_total numeric(14,2) not null default 0 check (tax_total>=0),
  total numeric(14,2) not null default 0 check (total>=0),
- created_at timestamptz not null default now()
+ created_at timestamptz not null default now(),
+ foreign key (customer_id,organization_id) references public.customers(id,organization_id)
 );
 create table public.purchases (
  id uuid primary key default gen_random_uuid(),
  organization_id uuid not null references public.organizations(id) on delete cascade,
- supplier_id uuid references public.suppliers(id) on delete set null,
+ supplier_id uuid,
  document_number text,
  status text not null default 'draft' check (status in ('draft','pending','approved','received','cancelled')),
  currency text not null check (currency in ('PEN','USD')),
  subtotal numeric(14,2) not null default 0 check (subtotal>=0),
  tax_total numeric(14,2) not null default 0 check (tax_total>=0),
  total numeric(14,2) not null default 0 check (total>=0),
- created_at timestamptz not null default now()
+ created_at timestamptz not null default now(),
+ foreign key (supplier_id,organization_id) references public.suppliers(id,organization_id)
 );
 create table public.inventory_movements (
  id uuid primary key default gen_random_uuid(),
  organization_id uuid not null references public.organizations(id) on delete cascade,
- product_id uuid not null references public.products(id),
- warehouse_id uuid not null references public.warehouses(id),
+ product_id uuid not null,
+ warehouse_id uuid not null,
  movement_type text not null check (movement_type in ('in','out','adjustment','transfer_in','transfer_out')),
  quantity numeric(14,3) not null check (quantity>0),
  reference text, status text not null default 'draft' check (status in ('draft','posted','cancelled')),
- created_by uuid references auth.users(id), created_at timestamptz not null default now()
+ created_by uuid references auth.users(id), created_at timestamptz not null default now(),
+ foreign key (product_id,organization_id) references public.products(id,organization_id),
+ foreign key (warehouse_id,organization_id) references public.warehouses(id,organization_id)
 );
 create table public.audit_logs (
  id uuid primary key default gen_random_uuid(),
