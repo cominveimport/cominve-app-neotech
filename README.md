@@ -1,4 +1,4 @@
-# Neotech — Plataforma empresarial
+## Neotech — Plataforma empresarial
 
 Primera base de la plataforma Neotech, adaptable a móviles y escritorio.
 
