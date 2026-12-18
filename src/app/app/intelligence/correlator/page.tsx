@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 
-type SourceRecord = { id: number; title: string; acquiredAt: string; text: string };
+type SourceRecord = { id: string; title: string; acquiredAt: string; text: string };
 type Indicator = { type: string; value: string; normalized: string };
 
 function extract(text: string): Indicator[] {
@@ -36,14 +36,14 @@ export default function IndicatorCorrelatorPage() {
   const [body, setBody] = useState("");
   const [notice, setNotice] = useState("");
   const grouped = useMemo(() => {
-    const map = new Map<string, { type: string; value: string; sources: string[]; occurrences: number }>();
+    const map = new Map<string, { type: string; value: string; sources: Array<{ id: string; title: string }>; occurrences: number }>();
     for (const record of records) {
       const perSource = new Set<string>();
       for (const item of extract(record.text)) {
         const key = item.type + "::" + item.normalized;
         const current = map.get(key) || { type: item.type, value: item.value, sources: [], occurrences: 0 };
         current.occurrences += 1;
-        if (!perSource.has(key)) current.sources.push(record.title);
+        if (!perSource.has(key)) current.sources.push({ id: record.id, title: record.title });
         perSource.add(key);
         map.set(key, current);
       }
@@ -54,7 +54,7 @@ export default function IndicatorCorrelatorPage() {
 
   function addRecord() {
     if (!title.trim() || !body.trim()) { setNotice("Completa el nombre de la fuente y el contenido."); return; }
-    setRecords(old => [...old, { id: Date.now(), title: title.trim(), acquiredAt: new Date().toISOString(), text: body }]);
+    setRecords(old => [...old, { id: crypto.randomUUID(), title: title.trim(), acquiredAt: new Date().toISOString(), text: body }]);
     setTitle(""); setBody(""); setNotice("Fuente agregada al análisis local.");
   }
   function exportReport() {
@@ -109,7 +109,7 @@ export default function IndicatorCorrelatorPage() {
         {!grouped.length ? <p style={{ color: "#91a2ba", padding: 16, border: "1px dashed #34445b", borderRadius: 10 }}>Agrega fuentes para calcular coincidencias.</p> :
           <div style={{ display: "grid", gap: 9 }}>
             {grouped.map((item, i) => <article key={item.type + item.value + i} style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) auto", gap: 12, padding: 13, border: "1px solid #23334a", borderRadius: 9, background: "#101a2a" }}>
-              <div style={{ minWidth: 0 }}><small style={{ color: "#54e0c1" }}>{item.type}</small><div style={{ overflowWrap: "anywhere", marginTop: 4 }}>{item.value}</div><small style={{ display: "block", color: "#91a2ba", marginTop: 6 }}>Fuentes: {item.sources.join(" · ")}</small></div>
+              <div style={{ minWidth: 0 }}><small style={{ color: "#54e0c1" }}>{item.type}</small><div style={{ overflowWrap: "anywhere", marginTop: 4 }}>{item.value}</div><small style={{ display: "block", color: "#91a2ba", marginTop: 6 }}>Fuentes: {item.sources.map(source => source.title).join(" · ")}</small></div>
               <div style={{ textAlign: "right", whiteSpace: "nowrap" }}><strong style={{ color: item.sources.length > 1 ? "#ffca75" : "#b9cced" }}>{item.sources.length} fuente(s)</strong><small style={{ display: "block", color: "#91a2ba" }}>{item.occurrences} aparición(es)</small></div>
             </article>)}
           </div>}
