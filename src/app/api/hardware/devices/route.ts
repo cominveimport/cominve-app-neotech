@@ -29,7 +29,17 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   const { supabase, user } = await authenticatedClient();
   if (!user) return NextResponse.json({ error: "No autenticado." }, { status: 401 });
-  const raw = await request.json().catch(() => null);
+  const contentLength = Number(request.headers.get("content-length") || 0);
+  if (contentLength > 4_096) {
+    return NextResponse.json({ error: "Solicitud demasiado grande." }, { status: 413 });
+  }
+  const bodyText = await request.text();
+  if (bodyText.length > 4_096) {
+    return NextResponse.json({ error: "Solicitud demasiado grande." }, { status: 413 });
+  }
+  let raw: unknown;
+  try { raw = JSON.parse(bodyText); }
+  catch { return NextResponse.json({ error: "JSON inválido." }, { status: 400 }); }
   const parsed = createSchema.safeParse(raw);
   if (!parsed.success) return NextResponse.json({ error: "Datos de dispositivo inválidos.", details: parsed.error.flatten() }, { status: 400 });
 
