@@ -25,6 +25,31 @@ const eventSchema = z.object({
   }
 });
 
+import { authenticatedClient } from "@/lib/api/auth";
+
+export async function GET(request: NextRequest) {
+  const params = new URL(request.url).searchParams;
+  const organizationId = params.get("organization_id") || "";
+  const deviceId = params.get("device_id");
+  if (!z.string().uuid().safeParse(organizationId).success) {
+    return NextResponse.json({ error: "organization_id inválido." }, { status: 400 });
+  }
+  const { supabase, user } = await authenticatedClient();
+  if (!user) return NextResponse.json({ error: "No autenticado." }, { status: 401 });
+  let query = supabase.from("hardware_telemetry")
+    .select("id,device_id,event_type,observed_at,received_at,latitude,longitude,accuracy_m,battery_pct,signal_dbm,metadata")
+    .eq("organization_id", organizationId)
+    .order("observed_at", { ascending: false })
+    .limit(100);
+  if (deviceId) {
+    if (!z.string().uuid().safeParse(deviceId).success) return NextResponse.json({ error: "device_id inválido." }, { status: 400 });
+    query = query.eq("device_id", deviceId);
+  }
+  const { data, error } = await query;
+  if (error) return NextResponse.json({ error: "No se pudo consultar telemetría." }, { status: 403 });
+  return NextResponse.json({ data }, { headers: { "Cache-Control": "no-store" } });
+}
+
 export async function POST(request: NextRequest) {
   const token = request.headers.get("x-neotech-device-token") || "";
   if (token.length < 32 || token.length > 200) {
