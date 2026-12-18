@@ -20,10 +20,19 @@ function extract(text: string): Indicator[] {
     for (const match of text.matchAll(regex)) {
       const value = (match[0] || "").trim().replace(/[),.;]+$/, "");
       if (!value) continue;
-      const normalized = type === "URL" || type === "Dominio" || type === "Correo"
-        ? value.toLowerCase().replace(/^https?:\/\//, "").replace(/\/$/, "")
-        : type === "Teléfono (patrón)" ? value.replace(/\D/g, "")
-        : value.replace(/\s+/g, " ").trim();
+      let normalized: string;
+      if (type === "Coordenada") {
+        const [latitude, longitude] = value.split(/[,;]/).map(part => Number(part.trim()));
+        if (!Number.isFinite(latitude) || !Number.isFinite(longitude) ||
+            latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) continue;
+        normalized = latitude.toFixed(6) + "," + longitude.toFixed(6);
+      } else if (type === "URL" || type === "Dominio" || type === "Correo") {
+        normalized = value.toLowerCase().replace(/^https?:\/\//, "").replace(/\/$/, "");
+      } else if (type === "Teléfono (patrón)") {
+        normalized = value.replace(/\D/g, "");
+      } else {
+        normalized = value.replace(/\s+/g, " ").trim();
+      }
       found.push({ type, value, normalized });
     }
   }
