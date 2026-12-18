@@ -114,7 +114,7 @@ Reference pages reviewed:
 
 Core tables (all tenant-scoped):
 - organizations
-- organization_members
+- org_members (org_id, user_id, role, is_active)
 - assets
 - asset_identifiers
 - asset_modules
