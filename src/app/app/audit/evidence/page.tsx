@@ -6,12 +6,12 @@ type Finding = { type: string; value: string; count: number };
 
 function extractFindings(source: string): Finding[] {
   const patterns: Array<[string, RegExp]> = [
-    ["URL", /https?:\\/\\/[^\\s<>"']+/gi],
-    ["IPv4", /\\b(?:(?:25[0-5]|2[0-4]\\d|1?\\d?\\d)\\.){3}(?:25[0-5]|2[0-4]\\d|1?\\d?\\d)\\b/g],
-    ["Coordenada", /(?:-?\\d{1,2}\\.\\d{4,})\\s*[,;]\\s*(-?\\d{1,3}\\.\\d{4,})/g],
-    ["Fecha/hora", /\\b\\d{4}[-/]\\d{2}[-/]\\d{2}(?:[ T]\\d{2}:\\d{2}(?::\\d{2})?)?\\b/g],
-    ["Teléfono (patrón)", /(?<!\\w)(?:\\+?\\d[\\d ().-]{7,}\\d)(?!\\w)/g],
-    ["Correo", /\\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}\\b/gi],
+    ["URL", /https?:\/\/[^\s<>"']+/gi],
+    ["IPv4", /\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\b/g],
+    ["Coordenada", /(?:-?\d{1,2}\.\d{4,})\s*[,;]\s*(-?\d{1,3}\.\d{4,})/g],
+    ["Fecha/hora", /\b\d{4}[-/]\d{2}[-/]\d{2}(?:[ T]\d{2}:\d{2}(?::\d{2})?)?\b/g],
+    ["Teléfono (patrón)", /(?<!\w)(?:\+?\d[\d ().-]{7,}\d)(?!\w)/g],
+    ["Correo", /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi],
   ];
   const results: Finding[] = [];
   for (const [type, regex] of patterns) {
