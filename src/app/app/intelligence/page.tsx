@@ -18,20 +18,22 @@ function jpegExif(buffer: ArrayBuffer): Meta[] {
     const marker=v.getUint8(pos+1), len=v.getUint16(pos+2);
     if(len<2||pos+2+len>v.byteLength) break;
     if(marker===0xe1&&ascii(v,pos+4,6)==="Exif\u0000\u0000") {
+      const segmentEnd = pos + 2 + len;
       const base=pos+10, order=ascii(v,base,2), le=order==="II";
+      if (base + 8 > segmentEnd) return [{label:"EXIF",value:"Segmento TIFF incompleto"}];
       if(!le&&order!=="MM") return [{label:"EXIF",value:"Cabecera TIFF no reconocida"}];
       const u16=(p:number)=>v.getUint16(p,le), u32=(p:number)=>v.getUint32(p,le);
       const parseIfd=(offset:number,depth:number)=>{
         if(!offset||depth>2) return;
-        const start=base+offset; if(start+2>v.byteLength) return;
+        const start=base+offset; if(start<base||start+2>segmentEnd) return;
         const count=Math.min(u16(start),256);
         for(let i=0;i<count;i++) {
-          const e=start+2+i*12; if(e+12>v.byteLength) break;
+          const e=start+2+i*12; if(e+12>segmentEnd) break;
           const tag=u16(e), type=u16(e+2), amount=u32(e+4);
           if(tag===0x8769&&type===4) { parseIfd(u32(e+8),depth+1); continue; }
           if(type!==2||amount<1||amount>4096) continue;
           const data=amount<=4?e+8:base+u32(e+8);
-          if(data+amount>v.byteLength) continue;
+          if(data<base||data+amount>segmentEnd) continue;
           const value=ascii(v,data,amount).replace(/\0+$/,"");
           const names:Record<number,string>={0x010f:"Fabricante",0x0110:"Modelo",0x0131:"Software",0x0132:"Fecha de modificación",0x9003:"Fecha de captura",0x9004:"Fecha de digitalización"};
           if(names[tag]&&value) out.push({label:names[tag],value});
