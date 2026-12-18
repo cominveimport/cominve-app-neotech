@@ -7,13 +7,13 @@ type Indicator = { type: string; value: string; normalized: string };
 
 function extract(text: string): Indicator[] {
   const rules: Array<[string, RegExp]> = [
-    ["URL", /https?:\\/\\/[^\\s<>"']+/gi],
-    ["Dominio", /\\b(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,}\\b/gi],
-    ["IPv4", /\\b(?:(?:25[0-5]|2[0-4]\\d|1?\\d?\\d)\\.){3}(?:25[0-5]|2[0-4]\\d|1?\\d?\\d)\\b/g],
-    ["Correo", /\\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}\\b/gi],
-    ["Coordenada", /-?\\d{1,2}\\.\\d{4,}\\s*[,;]\\s*-?\\d{1,3}\\.\\d{4,}/g],
-    ["Fecha/hora", /\\b\\d{4}[-/]\\d{2}[-/]\\d{2}(?:[ T]\\d{2}:\\d{2}(?::\\d{2})?)?\\b/g],
-    ["Teléfono (patrón)", /(?<!\\w)\\+?\\d[\\d ().-]{6,}\\d(?!\\w)/g],
+    ["URL", /https?:\/\/[^\s<>"']+/gi],
+    ["Dominio", /\b(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}\b/gi],
+    ["IPv4", /\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\b/g],
+    ["Correo", /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi],
+    ["Coordenada", /-?\d{1,2}\.\d{4,}\s*[,;]\s*-?\d{1,3}\.\d{4,}/g],
+    ["Fecha/hora", /\b\d{4}[-/]\d{2}[-/]\d{2}(?:[ T]\d{2}:\d{2}(?::\d{2})?)?\b/g],
+    ["Teléfono (patrón)", /(?<!\w)\+?\d[\d ().-]{6,}\d(?!\w)/g],
   ];
   const found: Indicator[] = [];
   for (const [type, regex] of rules) {
@@ -21,9 +21,9 @@ function extract(text: string): Indicator[] {
       const value = (match[0] || "").trim().replace(/[),.;]+$/, "");
       if (!value) continue;
       const normalized = type === "URL" || type === "Dominio" || type === "Correo"
-        ? value.toLowerCase().replace(/^https?:\\/\\//, "").replace(/\\/$/, "")
-        : type === "Teléfono (patrón)" ? value.replace(/\\D/g, "")
-        : value.replace(/\\s+/g, " ").trim();
+        ? value.toLowerCase().replace(/^https?:\/\//, "").replace(/\/$/, "")
+        : type === "Teléfono (patrón)" ? value.replace(/\D/g, "")
+        : value.replace(/\s+/g, " ").trim();
       found.push({ type, value, normalized });
     }
   }
