@@ -93,6 +93,11 @@ export async function POST(request: NextRequest) {
   }
   if (insertError) return NextResponse.json({ error: "No se pudo almacenar el evento." }, { status: 500 });
 
-  await admin.from("hardware_devices").update({ last_seen_at: new Date().toISOString() }).eq("id", device.id);
-  return NextResponse.json({ accepted: true }, { status: 202, headers: { "Cache-Control": "no-store" } });
+  const { error: heartbeatError } = await admin.from("hardware_devices")
+    .update({ last_seen_at: new Date().toISOString() }).eq("id", device.id);
+  if (heartbeatError) {
+    // Telemetry is already committed; do not invite a duplicate retry for a status-only failure.
+    return NextResponse.json({ accepted: true, device_status_updated: false }, { status: 202, headers: { "Cache-Control": "no-store" } });
+  }
+  return NextResponse.json({ accepted: true, device_status_updated: true }, { status: 202, headers: { "Cache-Control": "no-store" } });
 }
