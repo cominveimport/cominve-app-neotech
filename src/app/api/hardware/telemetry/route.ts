@@ -34,7 +34,7 @@ const MAX_EVENTS_PER_MINUTE = 60;
 
 async function readBodyLimited(request: Request, maxBytes: number): Promise<string | null> {
   const declaredLength = request.headers.get("content-length");
-  if (declaredLength && (!/^\\d+$/.test(declaredLength) || Number(declaredLength) > maxBytes)) return null;
+  if (declaredLength && (!/^\d+$/.test(declaredLength) || Number(declaredLength) > maxBytes)) return null;
   if (!request.body) return "";
   const reader = request.body.getReader();
   const chunks: Uint8Array[] = [];
