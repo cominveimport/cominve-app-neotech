@@ -4,10 +4,12 @@ import { useCallback, useEffect, useState } from "react";
 
 type Organization = { id: string; name: string; role: string };
 type Device = { id: string; device_code: string; device_type: string; enabled: boolean; last_seen_at: string | null; created_at: string; asset_id: string | null };
+type Telemetry = { id: string; device_id: string; event_type: string; observed_at: string; received_at: string; latitude: number | null; longitude: number | null; accuracy_m: number | null; battery_pct: number | null; signal_dbm: number | null; metadata: Record<string, unknown> };
 
 export default function HardwareConsole({ organizations }: { organizations: Organization[] }) {
   const [orgId, setOrgId] = useState(organizations[0]?.id || "");
   const [devices, setDevices] = useState<Device[]>([]);
+  const [events, setEvents] = useState<Telemetry[]>([]);
   const [code, setCode] = useState("");
   const [kind, setKind] = useState("gateway");
   const [token, setToken] = useState("");
@@ -20,6 +22,9 @@ export default function HardwareConsole({ organizations }: { organizations: Orga
     const json = await response.json().catch(() => ({}));
     if (response.ok) setDevices(json.data || []);
     else setNotice(json.error || "No se pudo cargar el inventario de hardware.");
+    const telemetryResponse = await fetch("/api/hardware/telemetry?organization_id=" + encodeURIComponent(orgId), { cache: "no-store" });
+    const telemetryJson = await telemetryResponse.json().catch(() => ({}));
+    if (telemetryResponse.ok) setEvents(telemetryJson.data || []);
   }, [orgId]);
 
   useEffect(() => { void load(); }, [load]);
@@ -48,7 +53,7 @@ export default function HardwareConsole({ organizations }: { organizations: Orga
     catch { setNotice("No se pudo copiar automáticamente. Selecciona y copia el token manualmente."); }
   }
 
-  const endpoint = typeof window !== "undefined" ? window.location.origin + "/api/hardware/telemetry" : "/api/hardware/telemetry";
+  const endpoint = "/api/hardware/telemetry";
 
   return <main style={{ minHeight: "100vh", padding: "28px clamp(16px,4vw,48px)", color: "#edf4ff", background: "#080e19" }}>
     <div style={{ maxWidth: 1120, margin: "0 auto" }}>
@@ -98,6 +103,18 @@ export default function HardwareConsole({ organizations }: { organizations: Orga
                 <strong style={{ color: d.enabled ? "#54e0c1" : "#ffca75" }}>{d.enabled ? "Habilitado" : "Deshabilitado"}</strong>
               </article>)}
             </div>}
+        </section>
+
+        <section style={{ border: "1px solid #23334a", borderRadius: 12, padding: 18, background: "#101a2a", marginTop: 16 }}>
+          <h2 style={{ fontSize: 18, marginTop: 0 }}>Últimos eventos recibidos ({events.length})</h2>
+          {!events.length ? <p style={{ color: "#91a2ba", fontSize: 13 }}>Sin telemetría recibida todavía.</p> : <div style={{ display: "grid", gap: 9 }}>
+            {events.map(event => <article key={event.id} style={{ padding: 12, border: "1px solid #23334a", borderRadius: 8 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}><strong>{event.event_type.toUpperCase()}</strong><small style={{ color: "#91a2ba" }}>{new Date(event.observed_at).toLocaleString()}</small></div>
+              {event.latitude !== null && event.longitude !== null && <div style={{ color: "#54e0c1", marginTop: 7, fontSize: 13 }}>Lat {event.latitude.toFixed(6)} · Lon {event.longitude.toFixed(6)}{event.accuracy_m !== null ? " · ±" + event.accuracy_m + " m" : ""}</div>}
+              <small style={{ display: "block", color: "#91a2ba", marginTop: 5 }}>Device {event.device_id} · Batería {event.battery_pct ?? "—"}% · Señal {event.signal_dbm ?? "—"} dBm</small>
+              <small style={{ display: "block", color: "#91a2ba", marginTop: 4 }}>Recibido: {new Date(event.received_at).toLocaleString()}</small>
+            </article>)}
+          </div>}
         </section>
 
         <section style={{ border: "1px solid #23334a", borderRadius: 12, padding: 18, background: "#101a2a", marginTop: 16 }}>
