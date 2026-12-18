@@ -27,6 +27,39 @@ const eventSchema = z.object({
 
 import { authenticatedClient } from "@/lib/api/auth";
 
+const MAX_BODY_BYTES = 12_000;
+const MAX_EVENT_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+const MAX_FUTURE_SKEW_MS = 5 * 60 * 1000;
+const MAX_EVENTS_PER_MINUTE = 60;
+
+async function readBodyLimited(request: Request, maxBytes: number): Promise<string | null> {
+  const declaredLength = request.headers.get("content-length");
+  if (declaredLength && (!/^\\d+$/.test(declaredLength) || Number(declaredLength) > maxBytes)) return null;
+  if (!request.body) return "";
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel();
+        return null;
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+  try { return new TextDecoder("utf-8", { fatal: true }).decode(bytes); }
+  catch { return null; }
+}
+
 export async function GET(request: NextRequest) {
   const params = new URL(request.url).searchParams;
   const organizationId = params.get("organization_id") || "";
@@ -55,8 +88,8 @@ export async function POST(request: NextRequest) {
   if (token.length < 32 || token.length > 200) {
     return NextResponse.json({ error: "Credencial de dispositivo inválida." }, { status: 401 });
   }
-  const bodyText = await request.text();
-  if (bodyText.length > 12_000) return NextResponse.json({ error: "Evento demasiado grande." }, { status: 413 });
+  const bodyText = await readBodyLimited(request, MAX_BODY_BYTES);
+  if (bodyText === null) return NextResponse.json({ error: "Evento demasiado grande o codificación inválida." }, { status: 413 });
   let raw: unknown;
   try { raw = JSON.parse(bodyText); } catch { return NextResponse.json({ error: "JSON inválido." }, { status: 400 }); }
   const parsed = eventSchema.safeParse(raw);
@@ -74,6 +107,19 @@ export async function POST(request: NextRequest) {
   if (deviceError || !device || !device.enabled) return NextResponse.json({ error: "Dispositivo no autorizado o deshabilitado." }, { status: 401 });
 
   const event = parsed.data;
+  const observedAt = Date.parse(event.observed_at);
+  const now = Date.now();
+  if (!Number.isFinite(observedAt) || observedAt < now - MAX_EVENT_AGE_MS || observedAt > now + MAX_FUTURE_SKEW_MS) {
+    return NextResponse.json({ error: "observed_at fuera de la ventana permitida (7 días pasados; 5 minutos futuros)." }, { status: 422 });
+  }
+
+  const { data: withinRateLimit, error: rateLimitError } = await admin.rpc("consume_hardware_telemetry_rate_limit", {
+    p_device_id: device.id,
+    p_limit: MAX_EVENTS_PER_MINUTE,
+  });
+  if (rateLimitError) return NextResponse.json({ error: "No se pudo verificar el límite de ingesta." }, { status: 503 });
+  if (withinRateLimit !== true) return NextResponse.json({ error: "Límite de eventos alcanzado; reintenta más tarde." }, { status: 429, headers: { "Retry-After": "60" } });
+
   const { error: insertError } = await admin.from("hardware_telemetry").insert({
     organization_id: device.organization_id,
     device_id: device.id,
