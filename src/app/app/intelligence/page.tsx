@@ -5,6 +5,7 @@ type Kind = "host" | "gateway" | "ip" | "phone" | "email";
 type Meta = { label: string; value: string };
 
 function ipv4(s: string) { const p=s.split("."); return p.length===4 && p.every(x=>/^\d{1,3}$/.test(x)&&Number(x)<=255); }
+function ipv6(s: string) { try { return new URL(`http://[${s}]/`).hostname.startsWith("["); } catch { return false; } }
 function privateIp(s: string) { const p=s.split(".").map(Number); return p[0]===10||p[0]===127||(p[0]===192&&p[1]===168)||(p[0]===172&&p[1]>=16&&p[1]<=31)||(p[0]===169&&p[1]===254); }
 function domain(s: string) { return /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/i.test(s); }
 function ascii(v: DataView, at: number, n: number) { let s=""; for(let i=0;i<n&&at+i<v.byteLength;i++) s+=String.fromCharCode(v.getUint8(at+i)); return s; }
@@ -51,9 +52,12 @@ function pngText(buffer:ArrayBuffer):Meta[] {
   while(p+12<=v.byteLength) {
     const len=v.getUint32(p), type=ascii(v,p+4,4);
     if(len>2000000||p+12+len>v.byteLength) break;
-    if(type==="tEXt"||type==="iTXt"||type==="zTXt") {
+    if(type==="tEXt") {
       const raw=ascii(v,p+8,Math.min(len,2048)), key=raw.split("\0",1)[0];
-      if(key) out.push({label:"PNG "+type+" · "+key,value:raw.slice(key.length+1,500)||"(vacío o comprimido)"});
+      if(key) out.push({label:"PNG tEXt · "+key,value:raw.slice(key.length+1,500)||"(vacío)"});
+    } else if(type==="zTXt"||type==="iTXt") {
+      const raw=ascii(v,p+8,Math.min(len,2048)), key=raw.split("\0",1)[0];
+      if(key) out.push({label:"PNG "+type+" · "+key,value:"Metadato detectado; contenido comprimido/no decodificado por esta versión."});
     }
     p+=12+len; if(type==="IEND") break;
   }
@@ -67,7 +71,7 @@ export default function IntelligenceWorkspace() {
   const valid=useMemo(()=>{
     if(!v) return false;
     if(kind==="host") return domain(v)||ipv4(v);
-    if(kind==="ip"||kind==="gateway") return ipv4(v)||v.includes(":");
+    if(kind==="ip"||kind==="gateway") return ipv4(v)||ipv6(v);
     if(kind==="phone") return /^\+?[0-9][0-9\s().-]{6,20}$/.test(v);
     return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
   },[kind,v]);
@@ -88,7 +92,7 @@ export default function IntelligenceWorkspace() {
     const basic:Meta[]=[{label:"Nombre",value:file.name},{label:"Tipo MIME",value:file.type||"No declarado"},{label:"Tamaño",value:file.size.toLocaleString()+" bytes"},{label:"Última modificación",value:new Date(file.lastModified).toISOString()}];
     let found=jpegExif(b); if(!found.length) found=pngText(b);
     setMeta([...basic,...found]);
-    setStatus(found.length?"Lectura local completada. Los metadatos pueden faltar o haber sido modificados.":"No se encontraron campos compatibles. Soporte actual: EXIF JPEG y texto PNG.");
+    setStatus(found.length?"Lectura local completada. Los metadatos pueden faltar o haber sido modificados.":"No se encontraron campos compatibles. Soporte actual: EXIF JPEG y campos PNG tEXt; iTXt/zTXt solo se detectan, no se descomprimen.");
   }
 
   return <main style={{minHeight:"100vh",padding:"28px clamp(16px,4vw,48px)",color:"#edf4ff",background:"#080e19"}}>
@@ -121,7 +125,7 @@ export default function IntelligenceWorkspace() {
         {meta.length>0&&<div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))",gap:9,marginTop:14}}>{meta.map((m,i)=><div key={m.label+"-"+i} style={{padding:11,borderRadius:8,background:"#080e19",border:"1px solid #23334a",minWidth:0}}><small style={{color:"#91a2ba"}}>{m.label}</small><div style={{color:"#edf4ff",fontSize:12,overflowWrap:"anywhere",marginTop:4}}>{m.value}</div></div>)}</div>}
       </section>
       <aside style={{marginTop:16,padding:14,borderRadius:9,background:"#172235",color:"#b9cced",fontSize:12,lineHeight:1.7}}>
-        <strong>Alcance actual:</strong> OSINT pasivo con fuentes públicas abiertas manualmente; validación de indicadores; lectura local de EXIF JPEG y texto PNG. No obtiene IP desde un número, no convierte IP en GPS ni identifica por sí sola al titular de una cuenta. Un gateway privado requiere contexto de la red donde opera.
+        <strong>Alcance actual:</strong> OSINT pasivo con fuentes públicas abiertas manualmente; validación de indicadores; lectura local de EXIF JPEG y campos PNG tEXt. Los bloques PNG comprimidos solo se detectan. No obtiene IP desde un número, no convierte IP en GPS ni identifica por sí sola al titular de una cuenta. Un gateway privado requiere contexto de la red donde opera.
       </aside>
     </div>
   </main>;
