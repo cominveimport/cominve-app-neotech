@@ -1,21 +1,30 @@
-# Security Policy
+# Seguridad de Neotech
 
-## Supported Versions
+## Alcance
 
-Use this section to tell people about which versions of your project are
-currently being supported with security updates.
+Neotech se encuentra en desarrollo. No debe considerarse listo para producción hasta completar la configuración de Supabase, el aprovisionamiento de organizaciones y miembros, las pruebas de autorización por rol y la revisión de despliegue.
 
-| Version | Supported          |
-| ------- | ------------------ |
-| 5.1.x   | :white_check_mark: |
-| 5.0.x   | :x:                |
-| 4.0.x   | :white_check_mark: |
-| < 4.0   | :x:                |
+## Reportar una vulnerabilidad
 
-## Reporting a Vulnerability
+No publiques credenciales, tokens, datos personales ni detalles explotables en issues públicos.
 
-Use this section to tell people how to report a vulnerability.
+Para reportar un problema de seguridad, utiliza la función de reporte privado de vulnerabilidades de GitHub del repositorio, si está habilitada. Si no está disponible, contacta directamente al propietario del repositorio por un canal privado y comparte:
+- componente y versión o commit afectado;
+- impacto observado y condiciones necesarias;
+- pasos mínimos para reproducirlo, sin acceder a datos ajenos ni degradar servicios;
+- una forma segura de coordinar la corrección.
 
-Tell them where to go, how often they can expect to get an update on a
-reported vulnerability, what to expect if the vulnerability is accepted or
-declined, etc.
+No incluyas secretos ni datos reales de clientes en el reporte.
+
+## Controles que deben mantenerse
+
+- Mantener habilitado Row Level Security (RLS) en todas las tablas expuestas.
+- No colocar claves `service_role`, contraseñas ni secretos en variables `NEXT_PUBLIC_*` ni en el repositorio.
+- Validar autenticación y autorización en el servidor; la interfaz no es un control de acceso.
+- Verificar que cada operación esté limitada a una organización y al rol correspondiente.
+- No aplicar migraciones sobre una base de datos con datos reales sin respaldo y revisión previa.
+- Registrar y revisar las operaciones sensibles antes de habilitarlas en producción.
+
+## Estado de soporte
+
+No se declara ninguna versión como soportada para producción mientras el proyecto permanezca en fase de desarrollo.
