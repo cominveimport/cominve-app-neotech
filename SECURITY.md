@@ -1,33 +1,30 @@
-# Política de seguridad — Neotech
+# Seguridad de Neotech
 
-## Alcance y estado
+## Alcance
 
-Este repositorio contiene una primera base de plataforma empresarial. No debe considerarse un ERP completo ni una versión certificada para producción. Las tablas expuestas por Supabase deben conservar Row Level Security (RLS) habilitado y las políticas deben revisarse junto con cada migración.
+Neotech se encuentra en desarrollo. No debe considerarse listo para producción hasta completar la configuración de Supabase, el aprovisionamiento de organizaciones y miembros, las pruebas de autorización por rol y la revisión de despliegue.
 
 ## Reportar una vulnerabilidad
 
-No publiques credenciales, tokens, datos personales ni detalles explotables en issues públicos. Para reportar un problema de forma privada, utiliza el canal privado de contacto de seguridad administrado por COMINVE. Si todavía no se ha comunicado un canal oficial, solicita primero uno al titular del proyecto y no adjuntes secretos a un issue público.
+No publiques credenciales, tokens, datos personales ni detalles explotables en issues públicos.
 
-Incluye, cuando sea posible:
-- Repositorio y commit o versión afectados.
-- Descripción del impacto y condiciones necesarias para reproducirlo.
-- Pasos mínimos de reproducción o una prueba de concepto no destructiva.
-- Evidencia redactada para excluir tokens, claves, datos personales y contenido de clientes.
+Para reportar un problema de seguridad, utiliza la función de reporte privado de vulnerabilidades de GitHub del repositorio, si está habilitada. Si no está disponible, contacta directamente al propietario del repositorio por un canal privado y comparte:
+- componente y versión o commit afectado;
+- impacto observado y condiciones necesarias;
+- pasos mínimos para reproducirlo, sin acceder a datos ajenos ni degradar servicios;
+- una forma segura de coordinar la corrección.
 
-## Reglas de manejo
+No incluyas secretos ni datos reales de clientes en el reporte.
 
-- No pruebes sistemas, cuentas ni datos de terceros sin autorización expresa.
-- No publiques una vulnerabilidad antes de coordinar su corrección.
-- No envíes claves Supabase, cookies, tokens o secretos por issues, commits, logs o capturas.
-- Las variables `NEXT_PUBLIC_*` son públicas por diseño; nunca deben contener `service_role` ni otros secretos.
-- Una respuesta HTTP correcta no sustituye la verificación de RLS en PostgreSQL.
+## Controles que deben mantenerse
 
-## Verificación antes de producción
+- Mantener habilitado Row Level Security (RLS) en todas las tablas expuestas.
+- No colocar claves `service_role`, contraseñas ni secretos en variables `NEXT_PUBLIC_*` ni en el repositorio.
+- Validar autenticación y autorización en el servidor; la interfaz no es un control de acceso.
+- Verificar que cada operación esté limitada a una organización y al rol correspondiente.
+- No aplicar migraciones sobre una base de datos con datos reales sin respaldo y revisión previa.
+- Registrar y revisar las operaciones sensibles antes de habilitarlas en producción.
 
-- Ejecutar `npm ci`, `npm run typecheck` y `npm run build`.
-- Aplicar las migraciones en un proyecto Supabase de prueba.
-- Probar aislamiento entre dos usuarios y dos organizaciones distintas.
-- Probar las políticas de cada rol, incluido el rechazo de operaciones no autorizadas.
-- Verificar que la función de bootstrap solo crea membresías para `auth.uid()`.
-- Revisar logs, cabeceras, cookies, variables de entorno y dependencias.
-- No cargar datos reales hasta completar las pruebas funcionales, de autorización y de recuperación.
+## Estado de soporte
+
+No se declara ninguna versión como soportada para producción mientras el proyecto permanezca en fase de desarrollo.
