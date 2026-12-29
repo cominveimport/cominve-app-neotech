@@ -1,41 +1,39 @@
-name: npm security remediation
+name: npm security validation
+
 on:
   pull_request:
     branches: [main]
     paths:
+      - "package.json"
+      - "package-lock.json"
       - ".github/workflows/npm-security-remediation.yml"
+
 permissions:
-  contents: write
+  contents: read
+
 jobs:
-  remediate:
+  validate:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout pull request
+        uses: actions/checkout@v4
         with:
-          ref: security/npm-audit-remediation
-          token: ${{ secrets.GITHUB_TOKEN }}
-      - uses: actions/setup-node@v4
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
-      - name: Apply compatible security updates
-        run: npm audit fix
-      - name: Verify lockfile install
+
+      - name: Install locked dependencies
         run: npm ci
+
+      - name: Check high and critical advisories
+        run: npm audit --audit-level=high
+
       - name: TypeScript
         run: npm run typecheck
+
       - name: Production build
         run: npm run build
-      - name: Audit remaining vulnerabilities
-        run: npm audit --audit-level=high
-      - name: Commit dependency remediation
-        run: |
-          if git diff --quiet -- package.json package-lock.json; then
-            echo "No dependency changes required."
-            exit 0
-          fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add package.json package-lock.json
-          git commit -m "fix(deps): apply compatible npm security updates"
-          git push origin HEAD:security/npm-audit-remediation
