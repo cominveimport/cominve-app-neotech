@@ -15,6 +15,21 @@ begin
     raise exception 'Authentication required' using errcode = '42501';
   end if;
 
+  -- Serialize bootstrap attempts for this user so concurrent requests cannot
+  -- both pass the membership check and create duplicate first organizations.
+  perform pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended(v_user_id::text, 0)
+  );
+
+  if exists (
+    select 1
+    from public.organization_members
+    where user_id = v_user_id
+  ) then
+    raise exception 'User already belongs to an organization'
+      using errcode = '42501';
+  end if;
+
   if char_length(v_name) < 2 or char_length(v_name) > 120 then
     raise exception 'Organization name must contain 2 to 120 characters' using errcode = '22023';
   end if;
