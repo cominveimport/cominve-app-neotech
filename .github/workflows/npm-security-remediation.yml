@@ -1,7 +1,7 @@
 name: npm security remediation
 on:
-  push:
-    branches: [security/npm-audit-remediation]
+  pull_request:
+    branches: [main]
     paths:
       - ".github/workflows/npm-security-remediation.yml"
 permissions:
